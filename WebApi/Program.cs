@@ -5,6 +5,7 @@ using Application.Services;
 using Application.Settings;
 using Domain.Entities;
 using Domain.Interfaces;
+using Infrastructure.Extensions;
 using Infrastructure.Persistance;
 using Infrastructure.Repositories;
 using Infrastructure.Services;
@@ -59,6 +60,8 @@ builder.Services.AddScoped<IAvailabilityService, AvailabilityService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<IPatientPortalService, PatientPortalService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IAppointmentNotifier, AppointmentNotifier>();
+builder.Services.AddEmailNotifications(builder.Configuration);
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 

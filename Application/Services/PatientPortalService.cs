@@ -18,14 +18,16 @@ public class PatientPortalService : IPatientPortalService
     private readonly IPatientRepository _patientRepository;
     private readonly IAppointmentRepository _appointmentRepository;
     private readonly IAvailabilityRepository _availabilityRepository;
+    private readonly IAppointmentNotifier _notifier;
 
-    public PatientPortalService(IConsultationRepository consultationRepository, IDoctorRepository doctorRepository, IPatientRepository patientRepository, IAppointmentRepository appointmentRepository, IAvailabilityRepository availabilityRepository)
+    public PatientPortalService(IConsultationRepository consultationRepository, IDoctorRepository doctorRepository, IPatientRepository patientRepository, IAppointmentRepository appointmentRepository, IAvailabilityRepository availabilityRepository, IAppointmentNotifier notifier)
     {
         _consultationRepository = consultationRepository;
         _doctorRepository = doctorRepository;
         _patientRepository = patientRepository;
         _appointmentRepository = appointmentRepository;
         _availabilityRepository = availabilityRepository;
+        _notifier = notifier;
     }
 
     public async Task<IEnumerable<PatientConsultationDto>> GetConsultationsAsync(int patientId, int? doctorId)
@@ -110,6 +112,7 @@ public class PatientPortalService : IPatientPortalService
         if (!await _appointmentRepository.TryAddAsync(appointment)) return (BookingResult.Conflict, null);
 
         var created = await _appointmentRepository.GetByIdAndPatientIdAsync(appointment.Id, patientId);
+        await _notifier.NotifyAsync(appointment.Id, AppointmentChange.Booked);
         return (BookingResult.Success, MapToMyAppointmentDto(created!));
     }
 
@@ -129,6 +132,7 @@ public class PatientPortalService : IPatientPortalService
 
         appointment.Status = AppointmentStatus.Cancelado;
         await _appointmentRepository.UpdateAsync(appointment);
+        await _notifier.NotifyAsync(appointment.Id, AppointmentChange.Cancelled);
         return UpdateResult.Success;
     }
 
