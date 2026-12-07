@@ -58,14 +58,17 @@ public class AppointmentNotifier : IAppointmentNotifier
         var html = $"""
             <div style="font-family:Arial,sans-serif;color:#2B2320;max-width:480px">
               <h2 style="color:#C0392B">{subject}</h2>
-              <p>Hola {Encode(recipient.FirstName)}, este es el detalle del turno:</p>
-              <table cellpadding="6" style="border-collapse:collapse">
-                <tr><td><b>Doctor</b></td><td>{doctorName}</td></tr>
-                <tr><td><b>Paciente</b></td><td>{patientName}</td></tr>
-                <tr><td><b>Fecha</b></td><td>{appointment.Date:dd/MM/yyyy}</td></tr>
-                <tr><td><b>Horario</b></td><td>{appointment.StartTime:HH:mm} a {endTime:HH:mm}</td></tr>
-                <tr><td><b>Estado</b></td><td>{appointment.Status}</td></tr>
-              </table>
+              <br>
+              <p style="margin:6px 0"><b>Doctor:</b> {doctorName}</p>
+              <br>
+              <p style="margin:6px 0"><b>Paciente:</b> {patientName}</p>
+              <br>
+              <p style="margin:6px 0"><b>Fecha:</b> {appointment.Date:dd/MM/yyyy}</p>
+              <br>
+              <p style="margin:6px 0"><b>Horario:</b> {appointment.StartTime:HH:mm} a {endTime:HH:mm}</p>
+              <br>
+              <p style="margin:6px 0"><b>Estado:</b> {appointment.Status}</p>
+              <br>
               <p style="color:#5C544C;font-size:12px">MediTrack</p>
             </div>
             """;
