@@ -36,9 +36,14 @@ namespace WebApi.Controllers
         [HttpPost]
         public async Task<ActionResult<DoctorDto>> Create([FromBody] CreateDoctorDto dto)
         {
-            var result = await _doctorService.AddAsync(dto);
-            if (result == null) return Conflict(new { message = "Ya existe una cuenta con ese mail o un paciente con ese DNI." });
-            return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
+            var (result, doctor) = await _doctorService.AddAsync(dto);
+            return result switch
+            {
+                CreateDoctorResult.Conflict => Conflict(new { message = "Ya existe una cuenta con ese mail o un paciente con ese DNI." }),
+                // Médico dado de baja con ese mail: se reactiva la cuenta existente (mismo Id).
+                CreateDoctorResult.Reactivated => Ok(doctor),
+                _ => CreatedAtAction(nameof(GetById), new { id = doctor!.Id }, doctor)
+            };
         }
 
         [HttpPut("{id}")]
@@ -53,16 +58,21 @@ namespace WebApi.Controllers
             };
         }
 
+        // Baja del rol médico (la cuenta sigue como paciente).
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
             var result = await _doctorService.DeleteAsync(id);
-            return result switch
-            {
-                UpdateResult.NotFound => NotFound(),
-                UpdateResult.Conflict => Conflict(new { message = "El médico tiene datos clínicos asociados (como médico o como paciente) y no se puede eliminar." }),
-                _ => NoContent()
-            };
+            if (result == UpdateResult.NotFound) return NotFound();
+            return NoContent();
+        }
+
+        [HttpPost("{id}/reactivate")]
+        public async Task<IActionResult> Reactivate(int id)
+        {
+            var result = await _doctorService.ReactivateAsync(id);
+            if (result == UpdateResult.NotFound) return NotFound();
+            return NoContent();
         }
     }
 }

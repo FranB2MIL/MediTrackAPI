@@ -24,6 +24,13 @@ namespace Infrastructure.Repositories
             return await _dbSet.FirstOrDefaultAsync(p => p.DNI == dni);
         }
 
+        public async Task<Patient?> GetByDniIncludingDeletedAsync(string dni)
+        {
+            return await _dbSet
+                .IgnoreQueryFilters([MediTrackDbContext.SoftDeleteFilter])
+                .FirstOrDefaultAsync(p => p.DNI == dni);
+        }
+
 
         public async Task AddDoctorPatientAsync(DoctorPatient doctorPatient)
         {
@@ -41,10 +48,11 @@ namespace Infrastructure.Repositories
                 .ToListAsync();
         }
 
+        // Vía Patients (respeta el filtro SoftDelete): un paciente borrado deja de contar como vinculado.
         public async Task<bool> IsLinkedAsync(int doctorId, int patientId)
         {
-            return await _context.DoctorPatients
-                .AnyAsync(dp => dp.DoctorId == doctorId && dp.PatientId == patientId);
+            return await _context.Patients
+                .AnyAsync(p => p.Id == patientId && p.MyDoctors.Any(dp => dp.DoctorId == doctorId));
         }
 
         public async Task<bool> RemoveDoctorPatientAsync(int doctorId, int patientId)

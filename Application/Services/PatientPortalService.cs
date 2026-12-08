@@ -66,6 +66,7 @@ public class PatientPortalService : IPatientPortalService
 
     public async Task<IEnumerable<AvailableSlotDto>?> GetAvailableSlotsAsync(int patientId, int doctorId, DateTime from, DateTime to)
     {
+        if (!await IsBookableDoctorAsync(doctorId)) return null;
         if (!await _patientRepository.IsLinkedAsync(doctorId, patientId)) return null;
 
         var now = ArgentinaTime.Now();
@@ -87,6 +88,7 @@ public class PatientPortalService : IPatientPortalService
     public async Task<(BookingResult Result, MyAppointmentDto? Appointment)> BookAsync(int patientId, CreateMyAppointmentDto dto)
     {
         var doctorId = dto.DoctorId!.Value;
+        if (!await IsBookableDoctorAsync(doctorId)) return (BookingResult.NotFound, null);
         if (!await _patientRepository.IsLinkedAsync(doctorId, patientId)) return (BookingResult.NotFound, null);
 
         if (!TimeOnly.TryParse(dto.StartTime, CultureInfo.InvariantCulture, out var startTime))
@@ -136,6 +138,12 @@ public class PatientPortalService : IPatientPortalService
         return UpdateResult.Success;
     }
 
+    // El filtro SoftDelete excluye a los borrados; los inactivos se descartan por IsActive.
+    private async Task<bool> IsBookableDoctorAsync(int doctorId)
+    {
+        return await _doctorRepository.GetByIdAsync(doctorId) is { IsActive: true };
+    }
+
     private static PatientConsultationDto MapToConsultationDto(Consultation consultation) => new PatientConsultationDto
     {
         Id = consultation.Id,
@@ -159,7 +167,8 @@ public class PatientPortalService : IPatientPortalService
     {
         Id = doctor.Id,
         FirstName = doctor.FirstName,
-        LastName = doctor.LastName
+        LastName = doctor.LastName,
+        IsActive = doctor.IsActive
     };
 
     private static PatientProfileDto MapToProfileDto(Patient patient) => new PatientProfileDto

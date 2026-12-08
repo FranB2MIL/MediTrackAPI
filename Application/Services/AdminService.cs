@@ -11,11 +11,13 @@ public class AdminService : IAdminService
 {
     private readonly IDoctorRepository _doctorRepository;
     private readonly IPatientRepository _patientRepository;
+    private readonly IAppointmentRepository _appointmentRepository;
 
-    public AdminService(IDoctorRepository doctorRepository, IPatientRepository patientRepository)
+    public AdminService(IDoctorRepository doctorRepository, IPatientRepository patientRepository, IAppointmentRepository appointmentRepository)
     {
         _doctorRepository = doctorRepository;
         _patientRepository = patientRepository;
+        _appointmentRepository = appointmentRepository;
     }
 
     public async Task<IEnumerable<AdminPatientDto>> GetPatientsAsync()
@@ -26,8 +28,9 @@ public class AdminService : IAdminService
 
     public async Task<UpdateResult> AssignPatientAsync(int doctorId, int patientId)
     {
+        // Un médico inactivo no puede recibir pacientes nuevos.
         var doctor = await _doctorRepository.GetByIdAsync(doctorId);
-        if (doctor == null) return UpdateResult.NotFound;
+        if (doctor == null || !doctor.IsActive) return UpdateResult.NotFound;
 
         var patient = await _patientRepository.GetByIdAsync(patientId);
         if (patient == null) return UpdateResult.NotFound;
@@ -48,6 +51,27 @@ public class AdminService : IAdminService
     public async Task<bool> UnassignPatientAsync(int doctorId, int patientId)
     {
         return await _patientRepository.RemoveDoctorPatientAsync(doctorId, patientId);
+    }
+
+    // Baja de la cuenta entera. Patients solo trae Patient/Doctor, así que nunca se borra un Admin (404).
+    public async Task<bool> DeletePatientAsync(int id)
+    {
+        var patient = await _patientRepository.GetByIdAsync(id);
+        if (patient == null) return false;
+
+        // Primero los turnos: si falla a mitad de camino, la baja se puede reintentar.
+        var now = ArgentinaTime.Now();
+        await _appointmentRepository.CancelFutureByPatientIdAsync(id, now);
+
+        if (patient is Doctor doctor)
+        {
+            await _appointmentRepository.CancelFutureByDoctorIdAsync(id, now);
+            doctor.Deactivate(now);
+        }
+
+        patient.SoftDelete(now);
+        await _patientRepository.UpdateAsync(patient);
+        return true;
     }
 
     private static AdminPatientDto MapToDto(Patient patient) => new AdminPatientDto
@@ -73,6 +97,7 @@ public class AdminService : IAdminService
     {
         Id = doctor.Id,
         FirstName = doctor.FirstName,
-        LastName = doctor.LastName
+        LastName = doctor.LastName,
+        IsActive = doctor.IsActive
     };
 }

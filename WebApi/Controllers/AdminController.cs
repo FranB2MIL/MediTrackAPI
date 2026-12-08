@@ -68,6 +68,15 @@ public class AdminController : ControllerBase
         return Ok(profile);
     }
 
+    // Baja de la cuenta entera (soft delete). Si es médico, también se da de baja el rol.
+    [HttpDelete("patients/{patientId:int}")]
+    public async Task<IActionResult> DeletePatient(int patientId)
+    {
+        var deleted = await _adminService.DeletePatientAsync(patientId);
+        if (!deleted) return NotFound();
+        return NoContent();
+    }
+
 
     [HttpGet("patients/{patientId:int}/appointments")]
     public async Task<IActionResult> GetPatientAppointments(int patientId)

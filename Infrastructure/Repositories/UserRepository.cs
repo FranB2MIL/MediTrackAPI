@@ -16,4 +16,12 @@ public class UserRepository : BaseRepository<User>, IUserRepository
     {
         return await _dbSet.FirstOrDefaultAsync(u => u.Email == email);
     }
+
+    // Incluye cuentas borradas: el índice único de Email también las cubre.
+    public async Task<User?> GetByEmailIncludingDeletedAsync(string email)
+    {
+        return await _dbSet
+            .IgnoreQueryFilters([MediTrackDbContext.SoftDeleteFilter])
+            .FirstOrDefaultAsync(u => u.Email == email);
+    }
 }

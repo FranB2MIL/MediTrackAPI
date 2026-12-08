@@ -14,5 +14,7 @@ namespace Domain.Interfaces
         Task<IEnumerable<Appointment>> GetByPatientIdAsync(int patientId);
         Task<Appointment?> GetByIdAndPatientIdAsync(int id, int patientId);
         Task<IEnumerable<Appointment>> GetFutureReservedByAvailabilityIdAsync(int availabilityId, DateTime now);
+        Task<int> CancelFutureByDoctorIdAsync(int doctorId, DateTime now);
+        Task<int> CancelFutureByPatientIdAsync(int patientId, DateTime now);
     }
 }

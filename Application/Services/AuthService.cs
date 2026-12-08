@@ -42,8 +42,20 @@ public class AuthService : IAuthService
     {
         var email = EmailNormalizer.Normalize(dto.Email);
 
-        if (await _userRepository.GetByEmailAsync(email) != null ||
-            await _patientRepository.GetByDniAsync(dto.DNI) != null)
+        var existing = await _userRepository.GetByEmailIncludingDeletedAsync(email);
+        if (existing != null)
+        {
+            // Solo se restaura una cuenta borrada de Patient/Doctor con el mismo DNI. El resto es conflicto con el mismo
+            // mensaje de siempre (no revela que el mail existió).
+            if (!existing.IsDeleted || existing is not Patient deletedPatient || deletedPatient.DNI != dto.DNI)
+            {
+                return null;
+            }
+
+            return await RestorePatientAsync(deletedPatient, dto);
+        }
+
+        if (await _patientRepository.GetByDniIncludingDeletedAsync(dto.DNI) != null)
         {
             return null;
         }
@@ -63,6 +75,24 @@ public class AuthService : IAuthService
 
         await _patientRepository.AddAsync(patient);
 
+        return BuildResponse(patient);
+    }
+
+    // Reactiva la cuenta con los datos y la contraseña del registro. Un médico vuelve solo como paciente.
+    private async Task<LoginResponseDto> RestorePatientAsync(Patient patient, RegisterPatientDto dto)
+    {
+        patient.Restore();
+        if (patient is Doctor doctor) doctor.Deactivate(ArgentinaTime.Now());
+
+        patient.FirstName = dto.FirstName;
+        patient.LastName = dto.LastName;
+        patient.Password = _passwordHasher.Hash(dto.Password);
+        patient.DateOfBirth = dto.DateOfBirth!.Value;
+        patient.HealthInsurance = dto.HealthInsurance;
+        patient.InsuranceNumber = dto.InsuranceNumber;
+        patient.PhoneNumber = dto.PhoneNumber;
+
+        await _patientRepository.UpdateAsync(patient);
         return BuildResponse(patient);
     }
 
