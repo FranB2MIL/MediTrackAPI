@@ -31,6 +31,16 @@ public class AppointmentRepository : BaseRepository<Appointment>, IAppointmentRe
             .FirstOrDefaultAsync(a => a.Id == id);
     }
 
+    // Paciente + doctor + disponibilidad (duración): lo que necesita el mail del turno.
+    public async Task<Appointment?> GetByIdWithParticipantsAsync(int id)
+    {
+        return await _dbSet
+            .Include(a => a.Patient)
+            .Include(a => a.Doctor)
+            .Include(a => a.Availability)
+            .FirstOrDefaultAsync(a => a.Id == id);
+    }
+
     public async Task<Appointment?> GetByIdAndDoctorIdAsync(int id, int doctorId)
     {
         return await _dbSet

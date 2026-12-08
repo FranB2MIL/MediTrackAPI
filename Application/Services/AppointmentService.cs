@@ -13,12 +13,14 @@ public class AppointmentService : IAppointmentService
     private readonly IAppointmentRepository _appointmentRepository;
     private readonly IAvailabilityRepository _availabilityRepository;
     private readonly IPatientRepository _patientRepository;
+    private readonly IAppointmentNotifier _notifier;
 
-    public AppointmentService(IAppointmentRepository appointmentRepository, IAvailabilityRepository availabilityRepository, IPatientRepository patientRepository)
+    public AppointmentService(IAppointmentRepository appointmentRepository, IAvailabilityRepository availabilityRepository, IPatientRepository patientRepository, IAppointmentNotifier notifier)
     {
         _appointmentRepository = appointmentRepository;
         _availabilityRepository = availabilityRepository;
         _patientRepository = patientRepository;
+        _notifier = notifier;
     }
 
     private static AppointmentDto MapToDto(Appointment appointment) => new AppointmentDto
@@ -93,6 +95,7 @@ public class AppointmentService : IAppointmentService
         if (!await _appointmentRepository.TryAddAsync(appointment)) return (BookingResult.Conflict, null);
 
         var created = await _appointmentRepository.GetByIdWithPatientAsync(appointment.Id);
+        await _notifier.NotifyAsync(appointment.Id, AppointmentChange.Booked);
         return (BookingResult.Success, MapToDto(created!));
     }
 
@@ -116,12 +119,26 @@ public class AppointmentService : IAppointmentService
                 return BookingResult.Invalid;
         }
 
+        var previousDate = appointment.Date;
+        var previousStartTime = appointment.StartTime;
+        var previousStatus = appointment.Status;
+        var previousPatientId = appointment.PatientId;
+
         appointment.Date = date;
         appointment.StartTime = startTime;
         appointment.Status = ParseStatus(dto.Status);
         appointment.PatientId = dto.PatientId;
 
         if (!await _appointmentRepository.TryUpdateAsync(appointment)) return BookingResult.Conflict;
+
+        if (appointment.PatientId != null)
+        {
+            if (appointment.Status == AppointmentStatus.Cancelado && previousStatus != AppointmentStatus.Cancelado)
+                await _notifier.NotifyAsync(appointment.Id, AppointmentChange.Cancelled);
+            else if (date != previousDate || startTime != previousStartTime || appointment.Status != previousStatus || appointment.PatientId != previousPatientId)
+                await _notifier.NotifyAsync(appointment.Id, AppointmentChange.Modified);
+        }
+
         return BookingResult.Success;
     }
 
@@ -130,8 +147,13 @@ public class AppointmentService : IAppointmentService
         var appointment = await _appointmentRepository.GetByIdAndDoctorIdAsync(id, doctorId);
         if (appointment == null) return false;
 
+        var wasCancelled = appointment.Status == AppointmentStatus.Cancelado;
+
         appointment.Status = AppointmentStatus.Cancelado;
         await _appointmentRepository.UpdateAsync(appointment);
+
+        if (!wasCancelled && appointment.PatientId != null)
+            await _notifier.NotifyAsync(appointment.Id, AppointmentChange.Cancelled);
         return true;
     }
 
