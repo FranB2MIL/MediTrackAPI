@@ -34,9 +34,12 @@ public class ConsultationRepository : BaseRepository<Consultation>, IConsultatio
             .FirstOrDefaultAsync(c => c.Id == id);
     }
 
+    // IgnoreQueryFilters: Doctor es navegación requerida; con el filtro el Include genera INNER JOIN y descarta las consultas de médicos borrados.
     public async Task<IEnumerable<Consultation>> GetByPatientIdAsync(int patientId, int? doctorId)
     {
-        var query = _dbSet.Where(c => c.PatientId == patientId);
+        var query = _dbSet
+            .IgnoreQueryFilters([MediTrackDbContext.SoftDeleteFilter])
+            .Where(c => c.PatientId == patientId);
         if (doctorId.HasValue)
             query = query.Where(c => c.DoctorId == doctorId.Value);
 

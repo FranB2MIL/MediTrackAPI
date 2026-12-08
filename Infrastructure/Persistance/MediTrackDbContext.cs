@@ -5,6 +5,9 @@ namespace Infrastructure.Persistance;
 
 public class MediTrackDbContext : DbContext
 {
+    // Nombre del filtro global de soft delete en User (para IgnoreQueryFilters([SoftDeleteFilter])).
+    public const string SoftDeleteFilter = "SoftDelete";
+
     public MediTrackDbContext(DbContextOptions<MediTrackDbContext> options) : base(options) { }
 
     public DbSet<User> Users { get; set; }
@@ -33,6 +36,18 @@ public class MediTrackDbContext : DbContext
 
             entity.HasIndex(u => u.Email).IsUnique();
             entity.Ignore(u => u.Roles);
+
+            // En la raíz TPT: oculta las cuentas borradas de Admin, Patient y Doctor.
+            entity.HasQueryFilter(SoftDeleteFilter, u => !u.IsDeleted);
+        });
+
+        modelBuilder.Entity<Doctor>(entity =>
+        {
+            // Default true: los médicos existentes quedan activos al migrar.
+            // Sentinel true: EF omite el valor solo cuando es true (igual al default) y siempre manda el false.
+            entity.Property(d => d.IsActive)
+                .HasDefaultValue(true)
+                .HasSentinel(true);
         });
 
         // Doctor hereda las navegaciones de Patient, así que EF no puede inferir los pares inversos: se configuran explícitamente.

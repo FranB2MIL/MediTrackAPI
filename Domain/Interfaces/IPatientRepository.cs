@@ -6,6 +6,7 @@ namespace Domain.Interfaces
     {
         Task<IEnumerable<Patient>> GetByDoctorIdAsync(int doctorId);
         Task<Patient?> GetByDniAsync(string dni);
+        Task<Patient?> GetByDniIncludingDeletedAsync(string dni);
         Task AddDoctorPatientAsync(DoctorPatient doctorPatient);
         Task<IEnumerable<Patient>> GetAvailableForDoctorAsync(int doctorId);
         Task<bool> IsLinkedAsync(int doctorId, int patientId);
