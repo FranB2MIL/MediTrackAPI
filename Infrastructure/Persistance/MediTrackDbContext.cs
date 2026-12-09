@@ -28,11 +28,9 @@ public class MediTrackDbContext : DbContext
         {
             entity.UseTptMappingStrategy();
 
-            // AUTOINCREMENT: el JWT es stateless y todos los roles usan el NameIdentifier como Id. Sin esto, SQLite puede reasignar
-            // el Id de la cuenta borrada más alta a un usuario nuevo, y un token vigente de la cuenta borrada accedería a sus datos.
-            // Nota: el proveedor SQLite (10.0.11) ignora la configuración por tabla (ToTable(..., t => t.Property(..).UseAutoincrement())),
-            // así que se configura en la propiedad y también aparece en Patients/Doctors/Admins, donde no tiene efecto: ahí el Id siempre se inserta explícito (copiado de Users).
-            entity.Property(u => u.Id).UseAutoincrement();
+            // Users.Id es IDENTITY por convención (Patients/Doctors/Admins copian el Id de Users). El JWT es stateless y todos los
+            // roles usan el NameIdentifier como Id: IDENTITY nunca reutiliza un Id borrado, así que un token vigente de una cuenta
+            // borrada no puede apuntar a un usuario nuevo.
 
             entity.HasIndex(u => u.Email).IsUnique();
             entity.Ignore(u => u.Roles);
@@ -83,7 +81,7 @@ public class MediTrackDbContext : DbContext
             // Un solo turno activo por doctor y horario; los cancelados no cuentan. 2 = AppointmentStatus.Cancelado
             entity.HasIndex(a => new { a.DoctorId, a.Date, a.StartTime })
                 .IsUnique()
-                .HasFilter("\"Status\" <> 2");
+                .HasFilter("[Status] <> 2");
         });
 
         modelBuilder.Entity<Consultation>(entity =>
@@ -101,15 +99,6 @@ public class MediTrackDbContext : DbContext
             entity.HasOne(c => c.Measurement)
                 .WithOne(m => m.Consultation)
                 .HasForeignKey<Measurement>(m => m.ConsultationId);
-        });
-
-        modelBuilder.Entity<Measurement>(entity =>
-        {
-            entity.Property(m => m.Weight).HasColumnType("REAL");
-            entity.Property(m => m.Height).HasColumnType("REAL");
-            entity.Property(m => m.Size).HasColumnType("REAL");
-            entity.Property(m => m.IMC).HasColumnType("REAL");
-            // HasColumnType("REAL") y el filtro "\"Status\" <> 2" son sintaxis de SQLite. Si van a Azure SQL (SQL Server), el filtro se escribe [Status] <> 2 y REAL es otro tipo
         });
     }
 }
