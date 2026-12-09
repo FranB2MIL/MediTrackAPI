@@ -46,6 +46,8 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Restore dotnet-ef tool
         run: dotnet tool restore
+      - name: Restore NuGet packages
+        run: dotnet restore WebApi/WebApi.csproj
       - name: Allow runner IP on SQL server firewall
         shell: bash
         run: |
