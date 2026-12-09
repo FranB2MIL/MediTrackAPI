@@ -4,9 +4,6 @@
 name: Build and deploy ASP.Net Core app to Azure Web App - wa-meditrack-dev
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:
