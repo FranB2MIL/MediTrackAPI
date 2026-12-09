@@ -7,7 +7,7 @@ El frontend está en el repositorio [Proyecto-Pediatria-ver1](https://github.com
 ## Stack
 
 - .NET 10 (SDK 10.0.100) y ASP.NET Core Web API
-- Entity Framework Core con SQLite
+- Entity Framework Core con SQL Server (LocalDB en desarrollo)
 - Autenticación con JWT (Bearer) y contraseñas hasheadas con BCrypt
 - Swagger para probar los endpoints
 
@@ -40,7 +40,11 @@ Hay tres roles. El rol viaja firmado dentro del JWT y cada controller lo exige c
 
 ## Cómo correrlo
 
-Requisitos: SDK de .NET 10 y la herramienta `dotnet-ef` (`dotnet tool install --global dotnet-ef`).
+Requisitos: SDK de .NET 10 y SQL Server LocalDB (viene con Visual Studio o con SQL Server Express). La herramienta `dotnet-ef` está fijada en el manifiesto `dotnet-tools.json`; se instala ejecutando desde la raíz del repositorio:
+
+```bash
+dotnet tool restore
+```
 
 1. Desde la carpeta `WebApi`, cargar los secretos de desarrollo (no están en el repositorio):
 
@@ -50,7 +54,7 @@ dotnet user-secrets set "SeedAdmin:Email" "admin@ejemplo.com"
 dotnet user-secrets set "SeedAdmin:Password" "una-contraseña"
 ```
 
-2. Crear la base de datos aplicando las migraciones (también desde `WebApi`):
+2. Crear la base de datos aplicando las migraciones (también desde `WebApi`). Crea la base `MediTrack` en `(localdb)\MSSQLLocalDB` si no existe. La API no aplica migraciones al arrancar, así que este paso va antes de levantarla y hay que repetirlo cada vez que se agrega una migración:
 
 ```bash
 dotnet ef database update --project ../Infrastructure --startup-project .

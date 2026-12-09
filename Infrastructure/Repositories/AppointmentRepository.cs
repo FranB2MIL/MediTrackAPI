@@ -2,7 +2,7 @@ using Domain.Entities;
 using Domain.Entities.Enums;
 using Domain.Interfaces;
 using Infrastructure.Persistance;
-using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories;
@@ -71,14 +71,15 @@ public class AppointmentRepository : BaseRepository<Appointment>, IAppointmentRe
             await _context.SaveChangesAsync();
             return true;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: SqliteUniqueConstraintError })
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: SqlUniqueIndexViolation or SqlUniqueConstraintViolation })
         {
             _context.Entry(appointment).State = EntityState.Detached;
             return false;
         }
     }
 
-    private const int SqliteUniqueConstraintError = 2067; // SQLITE_CONSTRAINT_UNIQUE
+    private const int SqlUniqueIndexViolation = 2601;      // clave duplicada en índice único
+    private const int SqlUniqueConstraintViolation = 2627; // violación de constraint UNIQUE / PK
 
     public async Task<IEnumerable<Appointment>> GetActiveByDoctorAndRangeAsync(int doctorId, DateTime from, DateTime to)
     {
