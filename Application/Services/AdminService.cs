@@ -12,12 +12,15 @@ public class AdminService : IAdminService
     private readonly IDoctorRepository _doctorRepository;
     private readonly IPatientRepository _patientRepository;
     private readonly IAppointmentRepository _appointmentRepository;
+    private readonly IUserRepository _userRepository;
 
-    public AdminService(IDoctorRepository doctorRepository, IPatientRepository patientRepository, IAppointmentRepository appointmentRepository)
+    public AdminService(IDoctorRepository doctorRepository, IPatientRepository patientRepository,
+        IAppointmentRepository appointmentRepository, IUserRepository userRepository)
     {
         _doctorRepository = doctorRepository;
         _patientRepository = patientRepository;
         _appointmentRepository = appointmentRepository;
+        _userRepository = userRepository;
     }
 
     public async Task<IEnumerable<AdminPatientDto>> GetPatientsAsync()
@@ -51,6 +54,33 @@ public class AdminService : IAdminService
     public async Task<bool> UnassignPatientAsync(int doctorId, int patientId)
     {
         return await _patientRepository.RemoveDoctorPatientAsync(doctorId, patientId);
+    }
+
+    // Igual que la edición del perfil del paciente, pero el admin también puede cambiar el email.
+    public async Task<UpdateResult> UpdatePatientAsync(int id, AdminUpdatePatientDto dto)
+    {
+        var patient = await _patientRepository.GetByIdAsync(id);
+        if (patient == null) return UpdateResult.NotFound;
+
+        if (!string.IsNullOrWhiteSpace(dto.Email))
+        {
+            // Incluye borrados: el índice único de Email también los cubre (mismo criterio que DoctorService).
+            var email = EmailNormalizer.Normalize(dto.Email);
+            var userWithEmail = await _userRepository.GetByEmailIncludingDeletedAsync(email);
+            if (userWithEmail != null && userWithEmail.Id != patient.Id) return UpdateResult.Conflict;
+
+            patient.Email = email;
+        }
+
+        patient.FirstName = dto.FirstName;
+        patient.LastName = dto.LastName;
+        patient.DateOfBirth = dto.DateOfBirth!.Value;
+        patient.HealthInsurance = dto.HealthInsurance;
+        patient.InsuranceNumber = dto.InsuranceNumber;
+        patient.PhoneNumber = dto.PhoneNumber;
+
+        await _patientRepository.UpdateAsync(patient);
+        return UpdateResult.Success;
     }
 
     // Baja de la cuenta entera. Patients solo trae Patient/Doctor, así que nunca se borra un Admin (404).
