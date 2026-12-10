@@ -1,5 +1,6 @@
 using Application.Common;
 using Application.DTOs.Appointment;
+using Application.DTOs.Auth;
 using Application.DTOs.Patient;
 using Application.Interfaces;
 using Domain.Entities.Enums;
@@ -15,11 +16,13 @@ public class AdminController : ControllerBase
 {
     private readonly IAdminService _adminService;
     private readonly IPatientPortalService _patientPortalService;
+    private readonly IAuthService _authService;
 
-    public AdminController(IAdminService adminService, IPatientPortalService patientPortalService)
+    public AdminController(IAdminService adminService, IPatientPortalService patientPortalService, IAuthService authService)
     {
         _adminService = adminService;
         _patientPortalService = patientPortalService;
+        _authService = authService;
     }
 
 
@@ -60,12 +63,28 @@ public class AdminController : ControllerBase
         return Ok(profile);
     }
 
-    [HttpPut("patients/{patientId:int}")]
-    public async Task<IActionResult> UpdatePatient(int patientId, [FromBody] UpdateMyProfileDto dto)
+    // Alta de paciente por el admin: mismas reglas que el registro (mail y DNI únicos;
+    // si había una cuenta borrada con ese mail y DNI, se restaura).
+    [HttpPost("patients")]
+    public async Task<IActionResult> CreatePatient([FromBody] RegisterPatientDto dto)
     {
-        var profile = await _patientPortalService.UpdateProfileAsync(patientId, dto);
-        if (profile == null) return NotFound();
-        return Ok(profile);
+        var result = await _authService.RegisterPatientAsync(dto);
+        if (result == null) return Conflict(new { message = "Ya existe una cuenta con el mismo mail o DNI." });
+
+        // No se devuelve el token: es la sesión del paciente, no la del admin.
+        return StatusCode(StatusCodes.Status201Created, new { email = result.Email });
+    }
+
+    [HttpPut("patients/{patientId:int}")]
+    public async Task<IActionResult> UpdatePatient(int patientId, [FromBody] AdminUpdatePatientDto dto)
+    {
+        var result = await _adminService.UpdatePatientAsync(patientId, dto);
+        return result switch
+        {
+            UpdateResult.NotFound => NotFound(),
+            UpdateResult.Conflict => Conflict(new { message = "Ya existe una cuenta con ese mail." }),
+            _ => NoContent()
+        };
     }
 
     // Baja de la cuenta entera (soft delete). Si es médico, también se da de baja el rol.
