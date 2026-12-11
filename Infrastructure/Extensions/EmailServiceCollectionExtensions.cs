@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using Application.Interfaces;
 using Application.Settings;
 using Infrastructure.Email;
@@ -17,8 +16,8 @@ public static class EmailServiceCollectionExtensions
 {
     public static IServiceCollection AddEmailNotifications(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<ResendSettings>(configuration.GetSection("Resend"));
-        services.AddScoped<IEmailSender, ResendEmailSender>();
+        services.Configure<BrevoSettings>(configuration.GetSection("Brevo"));
+        services.AddScoped<IEmailSender, BrevoEmailSender>();
         services.AddSingleton<EmailQueue>();
         services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
         services.AddHostedService<EmailDispatcherService>();
@@ -40,7 +39,6 @@ public static class EmailServiceCollectionExtensions
             (outcome, delay, attempt, _) =>
                 logger.LogWarning("Reintento {Attempt}/3 del mail en {Delay}s.", attempt, delay.TotalSeconds));
 
-        // Circuit breaker: 4 fallas seguidas lo abren 30 s (falla al instante, sin llamar a Resend).
         var breakerPolicy = Transient().CircuitBreakerAsync(
             4,
             TimeSpan.FromSeconds(30),
@@ -52,17 +50,16 @@ public static class EmailServiceCollectionExtensions
         var timeoutPolicy = Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(10));
 
         // El primer AddPolicyHandler es el de AFUERA: retry envuelve al breaker y el breaker al timeout.
-        services.AddHttpClient(ResendEmailSender.HttpClientName, (sp, client) =>
+        services.AddHttpClient(BrevoEmailSender.HttpClientName, (sp, client) =>
             {
-                var settings = sp.GetRequiredService<IOptions<ResendSettings>>().Value;
+                var settings = sp.GetRequiredService<IOptions<BrevoSettings>>().Value;
                 client.BaseAddress = new Uri(settings.BaseUrl);
                 if (!string.IsNullOrWhiteSpace(settings.ApiKey))
-                    client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
+                    client.DefaultRequestHeaders.Add("api-key", settings.ApiKey);
             })
             .AddPolicyHandler(retryPolicy)
             .AddPolicyHandler(breakerPolicy)
             .AddPolicyHandler(timeoutPolicy);
-
         return services;
     }
 }
